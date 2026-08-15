@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Productos - Mi Tienda</title>
+    <meta
+      name="description"
+      content="Gestiona el catálogo de productos de tu tienda"
+    />
+
+    <link rel="stylesheet" href="./css/reset.css" />
+    <link rel="stylesheet" href="./css/variables.css" />
+    <link rel="stylesheet" href="./css/components.css" />
+    <link rel="stylesheet" href="./css/styles.css" />
+
+    <style>
+      .page-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: var(--spacing-lg);
+        flex-wrap: wrap;
+        gap: var(--spacing-md);
+      }
+
+      .page-header h1 {
+        margin: 0;
+      }
+
+      .filters-bar {
+        display: flex;
+        gap: var(--spacing-md);
+        margin-bottom: var(--spacing-lg);
+        flex-wrap: wrap;
+      }
+
+      .filters-bar .form-group {
+        margin-bottom: 0;
+      }
+
+      .filters-bar input,
+      .filters-bar select {
+        padding: 8px 12px;
+        border: 1px solid var(--border-color);
+        border-radius: var(--border-radius-md);
+        background: var(--bg-primary);
+        color: var(--text-primary);
+        min-width: 200px;
+      }
+
+      .filters-bar input:focus,
+      .filters-bar select:focus {
+        outline: none;
+        border-color: var(--primary-color);
+      }
+
+      .table-actions {
+        display: flex;
+        gap: 8px;
+      }
+
+      .status-badge {
+        display: inline-block;
+        padding: 2px 10px;
+        border-radius: var(--border-radius-full);
+        font-size: 0.75rem;
+        font-weight: 500;
+      }
+
+      .status-badge.active {
+        background: var(--success-bg);
+        color: var(--success-color);
+      }
+
+      .status-badge.inactive {
+        background: var(--error-bg);
+        color: var(--error-color);
+      }
+
+      .status-badge.draft {
+        background: var(--warning-bg);
+        color: var(--warning-color);
+      }
+
+      .product-image-thumb {
+        width: 40px;
+        height: 40px;
+        object-fit: cover;
+        border-radius: var(--border-radius-sm);
+        background: var(--bg-secondary);
+      }
+
+      .empty-state {
+        text-align: center;
+        padding: var(--spacing-2xl);
+      }
+
+      .empty-state .icon {
+        font-size: 4rem;
+        margin-bottom: var(--spacing-md);
+      }
+
+      .empty-state h3 {
+        margin-bottom: var(--spacing-sm);
+      }
+
+      .empty-state p {
+        color: var(--text-muted);
+        max-width: 400px;
+        margin: 0 auto var(--spacing-md);
+      }
+
+      @media (max-width: 768px) {
+        .page-header {
+          flex-direction: column;
+          align-items: stretch;
+        }
+
+        .filters-bar {
+          flex-direction: column;
+        }
+
+        .filters-bar input,
+        .filters-bar select {
+          min-width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Navbar -->
+    <header
+      id="navbar"
+      role="navigation"
+      aria-label="Navegación principal"
+    ></header>
+
+    <!-- Contenido principal -->
+    <main id="main-content" role="main">
+      <div id="page-content">
+        <!-- El contenido se renderiza con JavaScript -->
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer id="footer" role="contentinfo"></footer>
+
+    <!-- Contenedor para modales -->
+    <div id="modal-container" role="dialog" aria-modal="true"></div>
+    <div id="toast-container" aria-live="polite"></div>
+
+    <script type="module">
+      import { authService } from "./js/api/auth.js";
+      import { crudService } from "./js/api/crud.js";
+      import { toast } from "./js/components/Toast.js";
+      import { Modal } from "./js/components/Modal.js";
+      import CONFIG from "./js/config.js";
+      import { formatCurrency, formatDate } from "./js/utils/helpers.js";
+
+      // Estado
+      let state = {
+        products: [],
+        categories: [],
+        currentPage: 1,
+        perPage: 10,
+        total: 0,
+        totalPages: 0,
+        filters: {},
+        search: "",
+        loading: false,
+      };
+
+      // Verificar autenticación
+      if (!authService.isAuthenticated()) {
+        window.location.href = "/login.html";
+      }
+
+      // Renderizar página de productos
+      async function renderProductsPage() {
+        const container = document.getElementById("page-content");
+
+        // Mostrar loading
+        container.innerHTML = `
+        <div style="text-align: center; padding: 60px;">
+          <div class="spinner" style="margin: 0 auto;"></div>
+          <p style="margin-top: 16px; color: var(--text-secondary);">Cargando productos...</p>
+        </div>
+      `;
+
+        try {
+          // Cargar categorías y productos en paralelo
+          const [categoriesResult, productsResult] = await Promise.all([
+            crudService.list("categories", { limit: 100, select: "id,name" }),
+            loadProducts(),
+          ]);
+
+          state.categories = categoriesResult.data;
+          state.products = productsResult.data;
+          state.total = productsResult.total;
+          state.totalPages = productsResult.totalPages;
+
+          // Renderizar
+          container.innerHTML = `
+          <div class="container">
+            <!-- Header -->
+            <div class="page-header">
+              <h1>📦 Productos</h1>
+              <button id="addProductBtn" class="btn btn-primary">+ Nuevo Producto</button>
+            </div>
+
+            <!-- Filters -->
+            <div class="filters-bar">
+              <div class="form-group">
+                <input type="text" id="searchInput" placeholder="🔍 Buscar productos..." value="${state.search || ""}">
+              </div>
+              <div class="form-group">
+                <select id="categoryFilter">
+                  <option value="">Todas las categorías</option>
+                  ${state.categories
+                    .map(
+                      (cat) => `
+                    <option value="${cat.id}" ${state.filters.category_id === String(cat.id) ? "selected" : ""}>
+                      ${cat.name}
+                    </option>
+                  `,
+                    )
+                    .join("")}
+                </select>
+              </div>
+              <button id="applyFiltersBtn" class="btn btn-secondary">Aplicar Filtros</button>
+              <button id="clearFiltersBtn" class="btn btn-secondary">Limpiar</button>
+            </div>
+
+            <!-- Product Table -->
+            <div class="table-container">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Imagen</th>
+                    <th>Nombre</th>
+                    <th>Precio</th>
+                    <th>Stock</th>
+                    <th>Categoría</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="productsBody">
+                  ${
+                    state.products.length > 0
+                      ? state.products
+                          .map(
+                            (product) => `
+                    <tr>
+                      <td>${product.id}</td>
+                      <td>
+                        ${
+                          product.image
+                            ? `
+                          <img src="${CONFIG.API.BASE_URL}/uploads/${product.image}" alt="${product.name}" class="product-image-thumb">
+                        `
+                            : `
+                          <span style="color: var(--text-muted);">📷</span>
+                        `
+                        }
+                      </td>
+                      <td><strong>${product.name}</strong></td>
+                      <td>${formatCurrency(product.price)}</td>
+                      <td>
+                        <span style="color: ${product.stock <= 5 ? "var(--error-color)" : "var(--text-primary)"}">
+                          ${product.stock || 0}
+                        </span>
+                      </td>
+                      <td>${product.category?.name || "Sin categoría"}</td>
+                      <td>
+                        <span class="status-badge ${product.status === "active" ? "active" : product.status === "draft" ? "draft" : "inactive"}">
+                          ${product.status || "active"}
+                        </span>
+                      </td>
+                      <td>
+                        <div class="table-actions">
+                          <button class="btn btn-sm btn-secondary edit-product" data-id="${product.id}">✏️</button>
+                          <button class="btn btn-sm btn-danger delete-product" data-id="${product.id}">🗑️</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `,
+                          )
+                          .join("")
+                      : `
+                    <tr>
+                      <td colspan="8">
+                        <div class="empty-state">
+                          <div class="icon">📦</div>
+                          <h3>No hay productos</h3>
+                          <p>Comienza agregando tu primer producto para verlo aquí.</p>
+                          <button class="btn btn-primary" id="emptyAddBtn">+ Agregar Producto</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Pagination -->
+            ${
+              state.totalPages > 1
+                ? `
+              <div class="pagination">
+                <button id="prevPage" ${state.currentPage <= 1 ? "disabled" : ""}>← Anterior</button>
+                <span class="page-info">Página ${state.currentPage} de ${state.totalPages}</span>
+                <button id="nextPage" ${state.currentPage >= state.totalPages ? "disabled" : ""}>Siguiente →</button>
+              </div>
+            `
+                : ""
+            }
+          </div>
+        `;
+
+          // Event listeners
+          setupEventListeners();
+        } catch (error) {
+          console.error("Error al cargar productos:", error);
+          container.innerHTML = `
+          <div style="text-align: center; padding: 60px 20px;">
+            <h2 style="color: var(--error-color);">⚠️ Error al cargar productos</h2>
+            <p style="color: var(--text-secondary);">${error.message}</p>
+            <button onclick="location.reload()" class="btn btn-primary" style="margin-top: 16px;">Reintentar</button>
+          </div>
+        `;
+        }
+      }
+
+      // Cargar productos con filtros
+      async function loadProducts() {
+        const options = {
+          select: "*,category:categories(*)",
+          page: state.currentPage,
+          perPage: state.perPage,
+          order: "created_at:desc",
+          filters: { ...state.filters },
+        };
+
+        if (state.search) {
+          options.search = state.search;
+        }
+
+        return await crudService.list("products", options);
+      }
+
+      // Configurar event listeners
+      function setupEventListeners() {
+        // Agregar producto
+        document
+          .getElementById("addProductBtn")
+          ?.addEventListener("click", () => openProductModal());
+        document
+          .getElementById("emptyAddBtn")
+          ?.addEventListener("click", () => openProductModal());
+
+        // Editar producto
+        document.querySelectorAll(".edit-product").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = parseInt(btn.dataset.id);
+            const product = state.products.find((p) => p.id === id);
+            if (product) openProductModal(product);
+          });
+        });
+
+        // Eliminar producto
+        document.querySelectorAll(".delete-product").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = parseInt(btn.dataset.id);
+            deleteProduct(id);
+          });
+        });
+
+        // Filtros
+        document
+          .getElementById("applyFiltersBtn")
+          ?.addEventListener("click", () => {
+            const search = document.getElementById("searchInput").value.trim();
+            const categoryId = document.getElementById("categoryFilter").value;
+
+            state.search = search;
+            state.filters = {};
+            if (categoryId) state.filters.category_id = categoryId;
+            state.currentPage = 1;
+
+            renderProductsPage();
+          });
+
+        document
+          .getElementById("clearFiltersBtn")
+          ?.addEventListener("click", () => {
+            document.getElementById("searchInput").value = "";
+            document.getElementById("categoryFilter").value = "";
+            state.search = "";
+            state.filters = {};
+            state.currentPage = 1;
+            renderProductsPage();
+          });
+
+        // Búsqueda con debounce
+        const searchInput = document.getElementById("searchInput");
+        if (searchInput) {
+          let timeout;
+          searchInput.addEventListener("input", () => {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => {
+              document.getElementById("applyFiltersBtn")?.click();
+            }, 500);
+          });
+        }
+
+        // Paginación
+        document.getElementById("prevPage")?.addEventListener("click", () => {
+          if (state.currentPage > 1) {
+            state.currentPage--;
+            renderProductsPage();
+          }
+        });
+
+        document.getElementById("nextPage")?.addEventListener("click", () => {
+          if (state.currentPage < state.totalPages) {
+            state.currentPage++;
+            renderProductsPage();
+          }
+        });
+      }
+
+      // Abrir modal de producto (crear o editar)
+      async function openProductModal(product = null) {
+        const isEdit = !!product;
+        const title = isEdit ? "Editar Producto" : "Nuevo Producto";
+
+        // Cargar categorías si no están cargadas
+        if (state.categories.length === 0) {
+          const result = await crudService.list("categories", { limit: 100 });
+          state.categories = result.data;
+        }
+
+        // Crear formulario
+        const form = document.createElement("form");
+        form.id = "productForm";
+        form.innerHTML = `
+        <div class="form-group">
+          <label for="prodName">Nombre *</label>
+          <input type="text" id="prodName" class="form-control" value="${product?.name || ""}" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="prodPrice">Precio *</label>
+            <input type="number" id="prodPrice" class="form-control" step="0.01" value="${product?.price || ""}" required>
+          </div>
+          <div class="form-group">
+            <label for="prodStock">Stock</label>
+            <input type="number" id="prodStock" class="form-control" value="${product?.stock || 0}">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="prodCategory">Categoría</label>
+          <select id="prodCategory" class="form-control">
+            <option value="">Sin categoría</option>
+            ${state.categories
+              .map(
+                (cat) => `
+              <option value="${cat.id}" ${product?.category_id === cat.id ? "selected" : ""}>
+                ${cat.name}
+              </option>
+            `,
+              )
+              .join("")}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="prodStatus">Estado</label>
+          <select id="prodStatus" class="form-control">
+            <option value="active" ${product?.status === "active" || !product ? "selected" : ""}>Activo</option>
+            <option value="draft" ${product?.status === "draft" ? "selected" : ""}>Borrador</option>
+            <option value="inactive" ${product?.status === "inactive" ? "selected" : ""}>Inactivo</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="prodDescription">Descripción</label>
+          <textarea id="prodDescription" class="form-control" rows="3">${product?.description || ""}</textarea>
+        </div>
+        ${
+          isEdit && product?.image
+            ? `
+          <div class="form-group">
+            <label>Imagen actual</label>
+            <div>
+              <img src="${CONFIG.API.BASE_URL}/uploads/${product.image}" alt="${product.name}" style="max-width: 100px; border-radius: var(--border-radius-sm);">
+            </div>
+          </div>
+        `
+            : ""
+        }
+        <div class="form-group">
+          <label for="prodImage">${isEdit ? "Cambiar imagen" : "Imagen"}</label>
+          <input type="file" id="prodImage" class="form-control" accept="image/*">
+        </div>
+      `;
+
+        // Crear modal
+        const modal = new Modal({
+          id: "productModal",
+          title,
+          content: form,
+          size: "lg",
+          buttons: [
+            {
+              text: "Cancelar",
+              type: "secondary",
+              onClick: (e, m) => m.close(),
+            },
+            {
+              text: isEdit ? "Actualizar" : "Crear",
+              type: "primary",
+              onClick: async (e, m) => {
+                try {
+                  const name = document.getElementById("prodName").value.trim();
+                  const price = parseFloat(
+                    document.getElementById("prodPrice").value,
+                  );
+                  const stock =
+                    parseInt(document.getElementById("prodStock").value) || 0;
+                  const category_id =
+                    parseInt(document.getElementById("prodCategory").value) ||
+                    null;
+                  const status = document.getElementById("prodStatus").value;
+                  const description = document
+                    .getElementById("prodDescription")
+                    .value.trim();
+                  const imageFile =
+                    document.getElementById("prodImage").files[0];
+
+                  if (!name) {
+                    toast.show("El nombre es requerido", "warning");
+                    return;
+                  }
+
+                  if (isNaN(price) || price < 0) {
+                    toast.show(
+                      "El precio debe ser un número válido",
+                      "warning",
+                    );
+                    return;
+                  }
+
+                  const data = {
+                    name,
+                    price,
+                    stock,
+                    category_id,
+                    status,
+                    description,
+                  };
+
+                  if (isEdit) {
+                    if (imageFile) {
+                      await crudService.updateWithFile(
+                        "products",
+                        product.id,
+                        data,
+                        imageFile,
+                        "image",
+                      );
+                    } else {
+                      await crudService.update("products", product.id, data);
+                    }
+                    toast.show("Producto actualizado exitosamente", "success");
+                  } else {
+                    if (imageFile) {
+                      await crudService.createWithFile(
+                        "products",
+                        data,
+                        imageFile,
+                        "image",
+                      );
+                    } else {
+                      await crudService.create("products", data);
+                    }
+                    toast.show("Producto creado exitosamente", "success");
+                  }
+
+                  m.close();
+                  renderProductsPage();
+                } catch (error) {
+                  toast.show("Error: " + error.message, "error");
+                }
+              },
+            },
+          ],
+        });
+
+        modal.open();
+      }
+
+      // Eliminar producto
+      async function deleteProduct(id) {
+        const confirmModal = new Modal({
+          title: "Confirmar eliminación",
+          content:
+            "<p>¿Estás seguro de que deseas eliminar este producto? Esta acción puede deshacerse.</p>",
+          buttons: [
+            {
+              text: "Cancelar",
+              type: "secondary",
+              onClick: (e, m) => m.close(),
+            },
+            {
+              text: "Eliminar",
+              type: "danger",
+              onClick: async (e, m) => {
+                try {
+                  await crudService.delete("products", id);
+                  toast.show("Producto eliminado", "success");
+                  m.close();
+                  renderProductsPage();
+                } catch (error) {
+                  toast.show("Error al eliminar: " + error.message, "error");
+                }
+              },
+            },
+          ],
+        });
+        confirmModal.open();
+      }
+
+      // Inicializar layout
+      function initLayout() {
+        const navbar = document.getElementById("navbar");
+        const user = authService.user;
+        const isAuth = authService.isAuthenticated();
+
+        navbar.innerHTML = `
+        <nav style="
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 12px 24px;
+          background: var(--bg-primary);
+          border-bottom: 1px solid var(--border-color);
+        ">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <a href="/dashboard.html" style="
+              font-size: 20px;
+              font-weight: 700;
+              color: var(--primary-color);
+              text-decoration: none;
+            ">
+              🏪 ${CONFIG.APP.NAME}
+            </a>
+            <span style="color: var(--text-muted);">/</span>
+            <span style="color: var(--text-secondary);">Productos</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 16px;">
+            <button id="themeToggle" style="
+              background: none;
+              border: none;
+              font-size: 20px;
+              cursor: pointer;
+            ">${document.documentElement.getAttribute("data-theme") === "dark" ? "☀️" : "🌙"}</button>
+            ${
+              isAuth
+                ? `
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="
+                  display: inline-flex;
+                  align-items: center;
+                  justify-content: center;
+                  width: 32px;
+                  height: 32px;
+                  border-radius: 50%;
+                  background: var(--primary-color);
+                  color: white;
+                  font-weight: 600;
+                  font-size: 14px;
+                ">${user?.name ? user.name.charAt(0).toUpperCase() : "👤"}</span>
+                <span style="color: var(--text-secondary);">${user?.name || user?.email || "Usuario"}</span>
+                <a href="/dashboard.html" class="btn btn-sm btn-secondary">Dashboard</a>
+                <button id="logoutBtn" style="
+                  padding: 6px 12px;
+                  border: none;
+                  border-radius: 6px;
+                  background: var(--error-color);
+                  color: white;
+                  cursor: pointer;
+                  font-size: 14px;
+                ">Cerrar Sesión</button>
+              </div>
+            `
+                : `
+              <a href="/login.html" class="btn btn-primary">Iniciar Sesión</a>
+            `
+            }
+          </div>
+        </nav>
+      `;
+
+        // Theme toggle
+        document
+          .getElementById("themeToggle")
+          ?.addEventListener("click", () => {
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute("data-theme");
+            const newTheme = currentTheme === "dark" ? "light" : "dark";
+            html.setAttribute("data-theme", newTheme);
+            localStorage.setItem(CONFIG.STORAGE.THEME, newTheme);
+            const btn = document.getElementById("themeToggle");
+            if (btn) btn.textContent = newTheme === "dark" ? "☀️" : "🌙";
+          });
+
+        // Logout
+        document.getElementById("logoutBtn")?.addEventListener("click", () => {
+          if (confirm("¿Estás seguro de cerrar sesión?")) {
+            authService.logout();
+          }
+        });
+
+        // Footer
+        const footer = document.getElementById("footer");
+        footer.innerHTML = `
+        <div style="
+          padding: 16px 24px;
+          border-top: 1px solid var(--border-color);
+          text-align: center;
+          color: var(--text-muted);
+          font-size: 14px;
+        ">
+          <p style="margin: 0;">
+            &copy; ${new Date().getFullYear()} ${CONFIG.APP.NAME}. Todos los derechos reservados.
+            <span style="margin-left: 16px;">v${CONFIG.APP.VERSION}</span>
+          </p>
+        </div>
+      `;
+      }
+
+      // Inicializar
+      document.addEventListener("DOMContentLoaded", () => {
+        initLayout();
+        renderProductsPage();
+      });
+    </script>
+  </body>
+</html>

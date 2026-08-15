@@ -1,0 +1,26 @@
+{
+  "name": "web-vanilla",
+  "version": "1.0.0",
+  "description": "Aplicación web con HTML, CSS y JavaScript vanilla",
+  "main": "public/index.html",
+  "scripts": {
+    "dev": "npx serve public -p 3000",
+    "build": "echo 'No build needed for vanilla JS'",
+    "lint": "eslint public/js --ext .js",
+    "format": "prettier --write 'public/**/*.{js,css,html}'",
+    "test": "echo 'No tests configured'"
+  },
+  "keywords": [
+    "vanilla",
+    "javascript",
+    "html",
+    "css",
+    "api"
+  ],
+  "author": "Tu Nombre",
+  "license": "MIT",
+  "devDependencies": {
+    "eslint": "^8.56.0",
+    "prettier": "^3.2.5"
+  }
+}

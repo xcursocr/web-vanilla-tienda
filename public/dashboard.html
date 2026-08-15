@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard - Mi Tienda</title>
+    <meta name="description" content="Panel de control de tu tienda" />
+
+    <link rel="stylesheet" href="./css/reset.css" />
+    <link rel="stylesheet" href="./css/variables.css" />
+    <link rel="stylesheet" href="./css/components.css" />
+    <link rel="stylesheet" href="./css/styles.css" />
+
+    <style>
+      .dashboard-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: var(--spacing-lg);
+        margin-bottom: var(--spacing-2xl);
+      }
+
+      .stat-card {
+        background: var(--bg-primary);
+        border-radius: var(--border-radius-lg);
+        padding: var(--spacing-lg);
+        box-shadow: var(--shadow-sm);
+        border: 1px solid var(--border-color);
+        transition:
+          transform 0.2s ease,
+          box-shadow 0.2s ease;
+      }
+
+      .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-md);
+      }
+
+      .stat-card .stat-icon {
+        font-size: 2rem;
+        margin-bottom: var(--spacing-sm);
+      }
+
+      .stat-card .stat-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+
+      .stat-card .stat-label {
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+        margin-top: 4px;
+      }
+
+      .stat-card .stat-change {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 2px 10px;
+        border-radius: var(--border-radius-full);
+        font-size: 0.8rem;
+        font-weight: 500;
+      }
+
+      .stat-change.positive {
+        background: var(--success-bg);
+        color: var(--success-color);
+      }
+
+      .stat-change.negative {
+        background: var(--error-bg);
+        color: var(--error-color);
+      }
+
+      .dashboard-section {
+        margin-bottom: var(--spacing-2xl);
+      }
+
+      .dashboard-section h2 {
+        margin-bottom: var(--spacing-md);
+        font-size: 1.25rem;
+      }
+
+      .activity-list {
+        background: var(--bg-primary);
+        border-radius: var(--border-radius-lg);
+        border: 1px solid var(--border-color);
+        overflow: hidden;
+      }
+
+      .activity-item {
+        display: flex;
+        align-items: center;
+        gap: var(--spacing-md);
+        padding: var(--spacing-md) var(--spacing-lg);
+        border-bottom: 1px solid var(--border-color);
+        transition: background 0.2s ease;
+      }
+
+      .activity-item:last-child {
+        border-bottom: none;
+      }
+
+      .activity-item:hover {
+        background: var(--bg-secondary);
+      }
+
+      .activity-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: var(--border-radius-full);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+        flex-shrink: 0;
+      }
+
+      .activity-icon.blue {
+        background: var(--info-bg);
+      }
+      .activity-icon.green {
+        background: var(--success-bg);
+      }
+      .activity-icon.yellow {
+        background: var(--warning-bg);
+      }
+      .activity-icon.red {
+        background: var(--error-bg);
+      }
+
+      .activity-content {
+        flex: 1;
+      }
+
+      .activity-content .activity-text {
+        color: var(--text-primary);
+        margin-bottom: 2px;
+      }
+
+      .activity-content .activity-text strong {
+        color: var(--text-primary);
+      }
+
+      .activity-content .activity-time {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+      }
+
+      .quick-actions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: var(--spacing-md);
+      }
+
+      .quick-action {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: var(--spacing-lg);
+        background: var(--bg-primary);
+        border: 1px solid var(--border-color);
+        border-radius: var(--border-radius-lg);
+        text-decoration: none;
+        color: var(--text-primary);
+        transition: all 0.2s ease;
+        gap: 8px;
+      }
+
+      .quick-action:hover {
+        border-color: var(--primary-color);
+        background: var(--primary-bg);
+        transform: translateY(-2px);
+      }
+
+      .quick-action .action-icon {
+        font-size: 2rem;
+      }
+
+      .quick-action .action-label {
+        font-size: 0.9rem;
+        font-weight: 500;
+      }
+
+      .welcome-banner {
+        background: linear-gradient(
+          135deg,
+          var(--primary-color),
+          var(--primary-dark)
+        );
+        color: white;
+        padding: var(--spacing-xl);
+        border-radius: var(--border-radius-lg);
+        margin-bottom: var(--spacing-2xl);
+      }
+
+      .welcome-banner h1 {
+        color: white;
+        margin-bottom: var(--spacing-sm);
+      }
+
+      .welcome-banner p {
+        color: rgba(255, 255, 255, 0.9);
+        margin-bottom: 0;
+      }
+
+      @media (max-width: 768px) {
+        .dashboard-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+
+      @media (max-width: 480px) {
+        .dashboard-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Navbar -->
+    <header
+      id="navbar"
+      role="navigation"
+      aria-label="Navegación principal"
+    ></header>
+
+    <!-- Contenido principal -->
+    <main id="main-content" role="main">
+      <div id="page-content">
+        <!-- El contenido se renderiza con JavaScript -->
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer id="footer" role="contentinfo"></footer>
+
+    <div id="toast-container" aria-live="polite"></div>
+
+    <script type="module">
+      import { authService } from "./js/api/auth.js";
+      import { crudService } from "./js/api/crud.js";
+      import { toast } from "./js/components/Toast.js";
+      import CONFIG from "./js/config.js";
+
+      // Verificar autenticación
+      if (!authService.isAuthenticated()) {
+        window.location.href = "/login.html";
+      }
+
+      // Renderizar dashboard
+      async function renderDashboard() {
+        const container = document.getElementById("page-content");
+        const user = authService.user;
+
+        // Mostrar loading
+        container.innerHTML = `
+        <div style="text-align: center; padding: 60px;">
+          <div class="spinner" style="margin: 0 auto;"></div>
+          <p style="margin-top: 16px; color: var(--text-secondary);">Cargando dashboard...</p>
+        </div>
+      `;
+
+        try {
+          // Obtener estadísticas
+          const [products, categories, orders] = await Promise.all([
+            crudService.list("products", { limit: 1 }),
+            crudService.list("categories", { limit: 1 }),
+            crudService.list("orders", { limit: 1 }),
+          ]);
+
+          // Obtener actividades recientes (últimos productos)
+          const recentProducts = await crudService.list("products", {
+            order: "created_at:desc",
+            limit: 5,
+            select: "id,name,price,created_at",
+          });
+
+          // Renderizar
+          container.innerHTML = `
+          <div class="container">
+            <!-- Welcome Banner -->
+            <div class="welcome-banner">
+              <h1>👋 ¡Bienvenido, ${user?.name || "Usuario"}!</h1>
+              <p>Aquí tienes un resumen de tu tienda. Gestiona productos, pedidos y más desde este panel.</p>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="dashboard-grid">
+              <div class="stat-card">
+                <div class="stat-icon">📦</div>
+                <div class="stat-value">${products.total || 0}</div>
+                <div class="stat-label">Productos</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">📂</div>
+                <div class="stat-value">${categories.total || 0}</div>
+                <div class="stat-label">Categorías</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">🛒</div>
+                <div class="stat-value">${orders.total || 0}</div>
+                <div class="stat-label">Pedidos</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">👥</div>
+                <div class="stat-value">0</div>
+                <div class="stat-label">Clientes</div>
+              </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="dashboard-section">
+              <h2>⚡ Acciones Rápidas</h2>
+              <div class="quick-actions">
+                <a href="/products.html" class="quick-action">
+                  <span class="action-icon">➕</span>
+                  <span class="action-label">Nuevo Producto</span>
+                </a>
+                <a href="/products.html" class="quick-action">
+                  <span class="action-icon">📋</span>
+                  <span class="action-label">Ver Productos</span>
+                </a>
+                <a href="#" class="quick-action" id="addCategoryBtn">
+                  <span class="action-icon">📂</span>
+                  <span class="action-label">Nueva Categoría</span>
+                </a>
+                <a href="#" class="quick-action" id="viewReportsBtn">
+                  <span class="action-icon">📊</span>
+                  <span class="action-label">Reportes</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- Recent Activity -->
+            <div class="dashboard-section">
+              <h2>🔄 Actividad Reciente</h2>
+              <div class="activity-list">
+                ${
+                  recentProducts.data.length > 0
+                    ? recentProducts.data
+                        .map(
+                          (product, index) => `
+                  <div class="activity-item">
+                    <div class="activity-icon ${["blue", "green", "yellow", "red", "blue"][index % 4]}">
+                      ${["📦", "✨", "📝", "🔄", "💫"][index % 4]}
+                    </div>
+                    <div class="activity-content">
+                      <div class="activity-text">
+                        <strong>${product.name}</strong> ${index === 0 ? "creado recientemente" : "agregado"}
+                      </div>
+                      <div class="activity-time">
+                        ${product.created_at ? new Date(product.created_at).toLocaleString("es-ES") : "Recién agregado"}
+                      </div>
+                    </div>
+                  </div>
+                `,
+                        )
+                        .join("")
+                    : `
+                  <div style="padding: var(--spacing-xl); text-align: center; color: var(--text-muted);">
+                    <p>No hay actividad reciente</p>
+                    <p style="font-size: 0.9rem;">Comienza agregando tu primer producto</p>
+                  </div>
+                `
+                }
+              </div>
+            </div>
+
+            <!-- Project Info -->
+            <div style="background: var(--bg-secondary); border-radius: var(--border-radius-lg); padding: var(--spacing-lg); margin-top: var(--spacing-xl);">
+              <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--spacing-md);">
+                <div>
+                  <strong style="color: var(--text-secondary);">Proyecto:</strong>
+                  <span style="color: var(--text-primary);">${authService.client?.projectId || CONFIG.APP.DEFAULT_PROJECT}</span>
+                </div>
+                <div>
+                  <strong style="color: var(--text-secondary);">Usuario:</strong>
+                  <span style="color: var(--text-primary);">${user?.email || "No autenticado"}</span>
+                </div>
+                <div>
+                  <strong style="color: var(--text-secondary);">Rol:</strong>
+                  <span class="badge ${user?.role === "admin" || user?.role === "super_admin" ? "badge-success" : "badge-info"}">
+                    ${user?.role || "user"}
+                  </span>
+                </div>
+                <div>
+                  <strong style="color: var(--text-secondary);">Versión:</strong>
+                  <span style="color: var(--text-primary);">v${CONFIG.APP.VERSION}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+
+          // Configurar event listeners
+          document
+            .getElementById("addCategoryBtn")
+            ?.addEventListener("click", async (e) => {
+              e.preventDefault();
+              const { Modal } = await import("./js/components/Modal.js");
+
+              const modal = new Modal({
+                title: "Nueva Categoría",
+                content: `
+              <form id="categoryForm">
+                <div class="form-group">
+                  <label for="catName">Nombre</label>
+                  <input type="text" id="catName" class="form-control" placeholder="Ej: Electrónicos" required>
+                </div>
+                <div class="form-group">
+                  <label for="catSlug">Slug</label>
+                  <input type="text" id="catSlug" class="form-control" placeholder="ej: electronicos">
+                </div>
+                <div class="form-group">
+                  <label for="catDescription">Descripción</label>
+                  <textarea id="catDescription" class="form-control" rows="3" placeholder="Descripción de la categoría"></textarea>
+                </div>
+              </form>
+            `,
+                buttons: [
+                  {
+                    text: "Cancelar",
+                    type: "secondary",
+                    onClick: (e, modal) => modal.close(),
+                  },
+                  {
+                    text: "Crear",
+                    type: "primary",
+                    onClick: async (e, modal) => {
+                      const name = document
+                        .getElementById("catName")
+                        .value.trim();
+                      const slug =
+                        document.getElementById("catSlug").value.trim() ||
+                        name.toLowerCase().replace(/\s+/g, "-");
+                      const description = document
+                        .getElementById("catDescription")
+                        .value.trim();
+
+                      if (!name) {
+                        toast.show("El nombre es requerido", "warning");
+                        return;
+                      }
+
+                      try {
+                        await crudService.create("categories", {
+                          name,
+                          slug,
+                          description,
+                        });
+                        toast.show("Categoría creada exitosamente", "success");
+                        modal.close();
+                        // Recargar para mostrar la nueva categoría
+                        setTimeout(() => renderDashboard(), 500);
+                      } catch (error) {
+                        toast.show(
+                          "Error al crear categoría: " + error.message,
+                          "error",
+                        );
+                      }
+                    },
+                  },
+                ],
+              });
+              modal.open();
+            });
+
+          document
+            .getElementById("viewReportsBtn")
+            ?.addEventListener("click", (e) => {
+              e.preventDefault();
+              toast.show("Funcionalidad de reportes en desarrollo", "info");
+            });
+        } catch (error) {
+          console.error("Error al cargar dashboard:", error);
+          container.innerHTML = `
+          <div style="text-align: center; padding: 60px 20px;">
+            <h2 style="color: var(--error-color);">⚠️ Error al cargar el dashboard</h2>
+            <p style="color: var(--text-secondary);">${error.message}</p>
+            <button onclick="location.reload()" class="btn btn-primary" style="margin-top: 16px;">Reintentar</button>
+          </div>
+        `;
+        }
+      }
+
+      // Inicializar navbar y footer
+      function initLayout() {
+        const navbar = document.getElementById("navbar");
+        const user = authService.user;
+        const isAuth = authService.isAuthenticated();
+
+        navbar.innerHTML = `
+        <nav style="
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 12px 24px;
+          background: var(--bg-primary);
+          border-bottom: 1px solid var(--border-color);
+        ">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <a href="/dashboard.html" style="
+              font-size: 20px;
+              font-weight: 700;
+              color: var(--primary-color);
+              text-decoration: none;
+            ">
+              🏪 ${CONFIG.APP.NAME}
+            </a>
+          </div>
+          <div style="display: flex; align-items: center; gap: 16px;">
+            <button id="themeToggle" style="
+              background: none;
+              border: none;
+              font-size: 20px;
+              cursor: pointer;
+            ">${document.documentElement.getAttribute("data-theme") === "dark" ? "☀️" : "🌙"}</button>
+            ${
+              isAuth
+                ? `
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="
+                  display: inline-flex;
+                  align-items: center;
+                  justify-content: center;
+                  width: 32px;
+                  height: 32px;
+                  border-radius: 50%;
+                  background: var(--primary-color);
+                  color: white;
+                  font-weight: 600;
+                  font-size: 14px;
+                ">${user?.name ? user.name.charAt(0).toUpperCase() : "👤"}</span>
+                <span style="color: var(--text-secondary);">${user?.name || user?.email || "Usuario"}</span>
+                <button id="logoutBtn" style="
+                  padding: 6px 12px;
+                  border: none;
+                  border-radius: 6px;
+                  background: var(--error-color);
+                  color: white;
+                  cursor: pointer;
+                  font-size: 14px;
+                ">Cerrar Sesión</button>
+              </div>
+            `
+                : `
+              <a href="/login.html" class="btn btn-primary">Iniciar Sesión</a>
+            `
+            }
+          </div>
+        </nav>
+      `;
+
+        // Theme toggle
+        document
+          .getElementById("themeToggle")
+          ?.addEventListener("click", () => {
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute("data-theme");
+            const newTheme = currentTheme === "dark" ? "light" : "dark";
+            html.setAttribute("data-theme", newTheme);
+            localStorage.setItem(CONFIG.STORAGE.THEME, newTheme);
+            const btn = document.getElementById("themeToggle");
+            if (btn) btn.textContent = newTheme === "dark" ? "☀️" : "🌙";
+          });
+
+        // Logout
+        document.getElementById("logoutBtn")?.addEventListener("click", () => {
+          if (confirm("¿Estás seguro de cerrar sesión?")) {
+            authService.logout();
+          }
+        });
+
+        // Footer
+        const footer = document.getElementById("footer");
+        footer.innerHTML = `
+        <div style="
+          padding: 16px 24px;
+          border-top: 1px solid var(--border-color);
+          text-align: center;
+          color: var(--text-muted);
+          font-size: 14px;
+        ">
+          <p style="margin: 0;">
+            &copy; ${new Date().getFullYear()} ${CONFIG.APP.NAME}. Todos los derechos reservados.
+            <span style="margin-left: 16px;">v${CONFIG.APP.VERSION}</span>
+          </p>
+        </div>
+      `;
+      }
+
+      // Inicializar
+      document.addEventListener("DOMContentLoaded", () => {
+        initLayout();
+        renderDashboard();
+      });
+    </script>
+  </body>
+</html>
